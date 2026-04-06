@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - ResitLog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border-radius: 8px; font-weight: 500; cursor: pointer; transition: all 0.2s; border: none; }
+        .btn-primary { background: #4f46e5; color: white; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+            <span class="text-xl font-bold text-slate-900">ResitLog Admin</span>
+            <div class="flex items-center gap-4">
+                <span id="admin-email" class="text-sm text-slate-600"></span>
+                <button onclick="doLogout()" class="p-2 text-slate-600 hover:text-slate-900">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <h1 class="text-2xl font-bold mb-6">Admin Dashboard</h1>
+        
+        <!-- Stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-4 rounded-lg border shadow-sm">
+                <div class="text-sm text-slate-500">Total Tenants</div>
+                <div id="stat-tenants" class="text-2xl font-bold">-</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg border shadow-sm">
+                <div class="text-sm text-slate-500">Total Receipts</div>
+                <div id="stat-receipts" class="text-2xl font-bold">-</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg border shadow-sm">
+                <div class="text-sm text-slate-500">Active</div>
+                <div id="stat-active" class="text-2xl font-bold">-</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg border shadow-sm">
+                <div class="text-sm text-slate-500">Deleted</div>
+                <div id="stat-deleted" class="text-2xl font-bold">-</div>
+            </div>
+        </div>
+        
+        <!-- Tenants Table -->
+        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div class="p-4 border-b">
+                <h2 class="text-lg font-semibold">Tenants</h2>
+            </div>
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="py-3 px-4 text-left">Organization</th>
+                        <th class="py-3 px-4 text-left">Email</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4 text-center">Receipts</th>
+                        <th class="py-3 px-4 text-left">Created</th>
+                    </tr>
+                </thead>
+                <tbody id="tenants-tbody"><tr><td colspan="5" class="py-4 text-center">Loading...</td></tr></tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        function doLogout() { localStorage.removeItem('auth_token'); window.location.href = '/login'; }
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const token = localStorage.getItem('auth_token');
+            if (!token) { window.location.href = '/login'; return; }
+            loadAdminData(token);
+        });
+        
+        async function loadAdminData(token) {
+            try {
+                // Get profile
+                const profileRes = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+                const profile = await profileRes.json();
+                
+                if (profile.user.role !== 'admin') {
+                    window.location.href = '/dashboard';
+                    return;
+                }
+                document.getElementById('admin-email').textContent = profile.user.email;
+                
+                // Get stats
+                const statsRes = await fetch('/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + token } });
+                const stats = await statsRes.json();
+                document.getElementById('stat-tenants').textContent = stats.total_tenants || 0;
+                document.getElementById('stat-receipts').textContent = stats.total_receipts || 0;
+                document.getElementById('stat-active').textContent = stats.active_receipts || 0;
+                document.getElementById('stat-deleted').textContent = stats.deleted_receipts || 0;
+                
+                // Get tenants
+                const tenantsRes = await fetch('/api/admin/tenants', { headers: { 'Authorization': 'Bearer ' + token } });
+                const tenantsData = await tenantsRes.json();
+                
+                const tbody = document.getElementById('tenants-tbody');
+                const tenants = tenantsData.tenants.filter(t => t.role !== 'admin');
+                
+                if (!tenants.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center">No tenants</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = tenants.map(t => `<tr class="border-b hover:bg-slate-50">
+                    <td class="py-3 px-4">${t.organization_name || '-'}</td>
+                    <td class="py-3 px-4">${t.email}</td>
+                    <td class="py-3 px-4 text-center"><span class="px-2 py-1 rounded-full text-xs ${t.is_verified ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}">${t.is_verified ? 'Active' : 'Pending'}</span></td>
+                    <td class="py-3 px-4 text-center">${t.active_receipts}/${t.total_receipts}</td>
+                    <td class="py-3 px-4 text-slate-500">${new Date(t.created_at).toLocaleDateString()}</td>
+                </tr>`).join('');
+                
+            } catch(e) { console.error(e); alert('Error loading admin data'); }
+        }
+    </script>
+</body>
+</html>

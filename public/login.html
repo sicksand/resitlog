@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-app-title>Sign In - ResitLog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/config.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#64748b'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(-20px, -20px); }
+        }
+    </style>
+</head>
+<body class="bg-white min-h-screen flex items-center justify-center py-12 px-4">
+    <div class="blob blob-1" style="top: 10%; left: 5%; width: 200px; height: 200px;"></div>
+    <div class="blob blob-2" style="bottom: 10%; right: 5%; width: 250px; height: 250px; background: rgba(99, 102, 241, 0.08);"></div>
+
+    <div class="w-full max-w-md relative">
+        <div class="text-center mb-6 sm:mb-8">
+            <a href="/" class="inline-flex items-center gap-2 sm:gap-3">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-200">
+                    <svg class="w-6 h-6 sm:w-7 sm:h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                </div>
+                <span class="text-xl sm:text-2xl font-bold text-slate-900" data-app-name>ResitLog</span>
+            </a>
+        </div>
+
+        <div class="card-soft p-6 sm:p-8">
+            <div class="flex mb-6 sm:mb-8 border-b border-slate-100">
+                <button id="login-tab" class="flex-1 pb-3 sm:pb-4 text-center font-medium text-primary border-b-2 border-primary transition-colors text-sm sm:text-base">
+                    Sign In
+                </button>
+                <button id="register-tab" class="flex-1 pb-3 sm:pb-4 text-center font-medium text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition-colors text-sm sm:text-base">
+                    Register
+                </button>
+            </div>
+                <span class="text-2xl font-bold text-slate-900" data-app-name>ResitLog</span>
+            </a>
+        </div>
+
+        <div class="card-soft p-8">
+            <div class="flex mb-8 border-b border-slate-100">
+                <button id="login-tab" class="flex-1 pb-4 text-center font-medium text-primary border-b-2 border-primary transition-colors" onclick="showTab('login')">
+                    Sign In
+                </button>
+                <button id="register-tab" class="flex-1 pb-4 text-center font-medium text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition-colors" onclick="showTab('register')">
+                    Create Account
+                </button>
+            </div>
+
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label class="form-label" for="login-email">Email</label>
+                    <input type="email" id="login-email" class="form-input" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="login-password">Password</label>
+                    <input type="password" id="login-password" class="form-input" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-full py-3" id="login-btn">
+                    <span>Sign In</span>
+                </button>
+            </form>
+
+            <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label class="form-label" for="register-email">Email</label>
+                    <input type="email" id="register-email" class="form-input" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-org">Organization Name (Optional)</label>
+                    <input type="text" id="register-org" class="form-input" placeholder="Your Company">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-phone">Phone Number (Optional)</label>
+                    <input type="tel" id="register-phone" class="form-input" placeholder="+60123456789">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-password">Password</label>
+                    <input type="password" id="register-password" class="form-input" placeholder="Min 8 characters" required minlength="8">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-confirm">Confirm Password</label>
+                    <input type="password" id="register-confirm" class="form-input" placeholder="Confirm your password" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-full py-3" id="register-btn">
+                    <span>Create Account</span>
+                </button>
+            </form>
+
+            <div id="auth-error" class="mt-4 p-4 bg-red-50 border border-red-100 rounded-lg text-red-600 text-sm hidden"></div>
+        </div>
+
+        <!-- Verification Modal -->
+        <div id="verification-modal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
+                <div class="text-center mb-6">
+                    <div class="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold">Verify Your Email</h3>
+                    <p class="text-sm text-slate-500 mt-1">Enter the 6-digit code sent to <span id="verify-email" class="font-medium"></span></p>
+                </div>
+                <form onsubmit="handleVerify(event)">
+                    <div class="form-group">
+                        <input type="tel" id="verify-code" class="form-input text-center text-2xl tracking-widest" placeholder="000000" inputmode="numeric" pattern="[0-9]*" maxlength="6" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-full py-3">Verify</button>
+                </form>
+                <div class="mt-4 text-center">
+                    <button onclick="handleResendCode()" class="text-sm text-primary hover:underline">Resend Code</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    </div>
+
+    <script src="/js/api.js?v=20260403"></script>
+    <script src="/js/ui.js?v=20260403"></script>
+    <script>
+        // Check for logout redirect
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('cleared') === '1') {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('refresh_token');
+            // Clean up URL
+            window.history.replaceState({}, document.title, '/login');
+        }
+        
+        if (typeof API !== 'undefined' && API.auth && API.auth.isLoggedIn()) {
+            window.location.href = '/dashboard';
+        }
+
+        let currentTab = 'login';
+
+        function showTab(tab) {
+            currentTab = tab;
+            
+            const loginTab = document.getElementById('login-tab');
+            const registerTab = document.getElementById('register-tab');
+            
+            if (tab === 'login') {
+                loginTab.className = 'flex-1 pb-4 text-center font-medium text-primary border-b-2 border-primary';
+                registerTab.className = 'flex-1 pb-4 text-center font-medium text-slate-500 border-b-2 border-transparent';
+                document.getElementById('login-form').classList.remove('hidden');
+                document.getElementById('register-form').classList.add('hidden');
+            } else {
+                loginTab.className = 'flex-1 pb-4 text-center font-medium text-slate-500 border-b-2 border-transparent';
+                registerTab.className = 'flex-1 pb-4 text-center font-medium text-primary border-b-2 border-primary';
+                document.getElementById('login-form').classList.add('hidden');
+                document.getElementById('register-form').classList.remove('hidden');
+            }
+            
+            document.getElementById('auth-error').classList.add('hidden');
+        }
+
+        function showError(message) {
+            const errorEl = document.getElementById('auth-error');
+            errorEl.textContent = message;
+            errorEl.classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('auth-error').classList.add('hidden');
+        }
+
+        function setButtonLoading(btnId, loading) {
+            const btn = document.getElementById(btnId);
+            if (loading) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner mr-2"></span> Please wait...';
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = btnId === 'login-btn' ? '<span>Sign In</span>' : '<span>Create Account</span>';
+            }
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            hideError();
+            
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            
+            setButtonLoading('login-btn', true);
+            
+            try {
+                const result = await API.auth.login(email, password);
+                UI.Toast.success('Welcome back!');
+                // Redirect based on role
+                if (result.user.role === 'admin') {
+                    window.location.href = '/admin';
+                } else {
+                    window.location.href = '/dashboard';
+                }
+            } catch (error) {
+                showError(error.message || 'Invalid email or password');
+            } finally {
+                setButtonLoading('login-btn', false);
+            }
+        }
+
+        async function handleRegister(event) {
+            event.preventDefault();
+            hideError();
+            
+            const email = document.getElementById('register-email').value;
+            const organizationName = document.getElementById('register-org').value;
+            const phone = document.getElementById('register-phone').value;
+            const password = document.getElementById('register-password').value;
+            const confirm = document.getElementById('register-confirm').value;
+            
+            if (password !== confirm) {
+                showError('Passwords do not match');
+                return;
+            }
+            
+            setButtonLoading('register-btn', true);
+            
+            try {
+                const result = await API.auth.register(email, password, organizationName, phone);
+                if (result.requires_verification) {
+                    // Show code for demo (in production, code would be sent via email)
+                    if (result.verification_code) {
+                        showVerificationModalWithCode(result.user.email, result.verification_code);
+                    } else {
+                        showVerificationModal(result.user.email);
+                    }
+                } else {
+                    UI.Toast.success('Account created successfully!');
+                    window.location.href = '/dashboard';
+                }
+            } catch (error) {
+                showError(error.message || 'Registration failed. Please try again.');
+            } finally {
+                setButtonLoading('register-btn', false);
+            }
+        }
+
+        // Verification modal functions
+        let pendingVerifyEmail = '';
+        
+        function showVerificationModal(email, code = null) {
+            pendingVerifyEmail = email;
+            document.getElementById('verify-email').textContent = email;
+            const codeEl = document.getElementById('verify-code-display');
+            if (code && codeEl) {
+                codeEl.textContent = code;
+                codeEl.classList.remove('hidden');
+            }
+            document.getElementById('verification-modal').classList.remove('hidden');
+            document.getElementById('verify-code').value = '';
+            document.getElementById('verify-code').focus();
+        }
+        
+        function showVerificationModalWithCode(email, code) {
+            pendingVerifyEmail = email;
+            document.getElementById('verify-email').textContent = email;
+            const codeDisplay = document.getElementById('verify-code-display');
+            const demoCode = document.getElementById('demo-code');
+            if (codeDisplay && demoCode) {
+                demoCode.textContent = code;
+                codeDisplay.classList.remove('hidden');
+            }
+            document.getElementById('verification-modal').classList.remove('hidden');
+            document.getElementById('verify-code').value = '';
+            document.getElementById('verify-code').focus();
+        }
+
+        function hideVerificationModal() {
+            document.getElementById('verification-modal').classList.add('hidden');
+            pendingVerifyEmail = '';
+        }
+
+        async function handleVerify(event) {
+            event.preventDefault();
+            const code = document.getElementById('verify-code').value;
+            if (!code) {
+                alert('Please enter the verification code');
+                return;
+            }
+            
+            try {
+                const result = await apiRequest('/auth/verify', {
+                    method: 'POST',
+                    body: JSON.stringify({ email: pendingVerifyEmail, code: code })
+                });
+                localStorage.setItem('auth_token', result.token);
+                localStorage.setItem('refresh_token', result.refreshToken);
+                UI.Toast.success('Email verified successfully!');
+                window.location.href = '/dashboard';
+            } catch (error) {
+                alert(error.message || 'Invalid verification code');
+            }
+        }
+
+        async function handleResendCode() {
+            try {
+                await apiRequest('/auth/resend-code', {
+                    method: 'POST',
+                    body: JSON.stringify({ email: pendingVerifyEmail })
+                });
+                UI.Toast.success('Verification code sent!');
+            } catch (error) {
+                alert(error.message || 'Failed to resend code');
+            }
+        }
+    </script>
+</body>
+</html>

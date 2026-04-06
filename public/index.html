@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-app-title>ResitLog - Receipt Scanning Made Simple</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/config.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#64748b'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        /* Organic blob animations */
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -50px) rotate(10deg); }
+            66% { transform: translate(-20px, 20px) rotate(-5deg); }
+        }
+        @keyframes float-slow {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(-30px, 30px); }
+        }
+        .blob-animate-1 { animation: float 8s ease-in-out infinite; }
+        .blob-animate-2 { animation: float-slow 12s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-white">
+    <!-- Header -->
+    <header class="relative">
+        <!-- Decorative blobs -->
+        <div class="blob blob-1 blob-animate-1"></div>
+        <div class="blob blob-2 blob-animate-2" style="background: rgba(99, 102, 241, 0.1);"></div>
+        
+        <nav class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                        </svg>
+                    </div>
+                    <span class="text-xl font-bold text-slate-900" data-app-name>ResitLog</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <a href="/login" class="text-slate-600 hover:text-primary font-medium transition-colors">Sign In</a>
+                    <a href="/login" class="btn btn-primary">Get Started</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative">
+        <!-- Hero -->
+        <section class="relative py-24 px-4 overflow-hidden">
+            <div class="max-w-4xl mx-auto text-center relative">
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-50 text-primary text-sm font-medium mb-8">
+                    <span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+                    AI-Powered Receipt Scanning
+                </div>
+                <h1 class="text-5xl md:text-6xl font-bold text-slate-900 mb-6 leading-tight">
+                    Scan Receipts with <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-indigo-500">AI Precision</span>
+                </h1>
+                <p class="text-xl text-slate-600 mb-10 max-w-2xl mx-auto leading-relaxed">
+                    Transform paper receipts into organized digital data. Our AI extracts key information automatically, saving you hours of manual entry.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <a href="/login" class="btn btn-primary text-lg px-8 py-4">Start Free Trial</a>
+                    <a href="#features" class="btn btn-secondary text-lg px-8 py-4">Learn More</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features -->
+        <section id="features" class="py-20 px-4">
+            <div class="max-w-6xl mx-auto">
+                <h2 class="text-3xl font-bold text-center text-slate-900 mb-4">Everything you need</h2>
+                <p class="text-slate-600 text-center mb-16 max-w-xl mx-auto">Powerful features to manage your receipts efficiently</p>
+                
+                <div class="grid md:grid-cols-3 gap-8">
+                    <!-- Feature 1 -->
+                    <div class="card-soft text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center mx-auto mb-5">
+                            <svg class="w-7 h-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                      d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                      d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-slate-900 mb-3">Smart Scanning</h3>
+                        <p class="text-slate-600">Upload or snap photos of receipts. Our AI extracts merchant, date, amounts, and categories automatically.</p>
+                    </div>
+
+                    <!-- Feature 2 -->
+                    <div class="card-soft text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center mx-auto mb-5">
+                            <svg class="w-7 h-7 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                      d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-slate-900 mb-3">Multi-Tenant</h3>
+                        <p class="text-slate-600">Perfect for teams. Each organization gets isolated data with dedicated tenant IDs for complete security.</p>
+                    </div>
+
+                    <!-- Feature 3 -->
+                    <div class="card-soft text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-orange-50 flex items-center justify-center mx-auto mb-5">
+                            <svg class="w-7 h-7 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-slate-900 mb-3">Analytics</h3>
+                        <p class="text-slate-600">Track spending, categorize expenses, and generate reports with real-time analytics and insights.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- How It Works -->
+        <section class="py-20 px-4 bg-slate-50">
+            <div class="max-w-4xl mx-auto">
+                <h2 class="text-3xl font-bold text-center text-slate-900 mb-16">How It Works</h2>
+                <div class="space-y-8">
+                    <div class="flex items-start gap-6">
+                        <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-lg shadow-indigo-200">1</div>
+                        <div>
+                            <h3 class="text-xl font-semibold text-slate-900">Create Your Account</h3>
+                            <p class="text-slate-600 mt-2">Sign up and get instant access to your dedicated workspace with automatic tenant isolation.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-6">
+                        <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-lg shadow-indigo-200">2</div>
+                        <div>
+                            <h3 class="text-xl font-semibold text-slate-900">Upload or Scan</h3>
+                            <p class="text-slate-600 mt-2">Drag and drop receipt images or snap photos with your mobile device camera.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-6">
+                        <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-lg shadow-indigo-200">3</div>
+                        <div>
+                            <h3 class="text-xl font-semibold text-slate-900">AI Extraction</h3>
+                            <p class="text-slate-600 mt-2">Our AI automatically extracts merchant names, dates, amounts, and categories in seconds.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-6">
+                        <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-lg shadow-indigo-200">4</div>
+                        <div>
+                            <h3 class="text-xl font-semibold text-slate-900">Review & Export</h3>
+                            <p class="text-slate-600 mt-2">Quickly verify extracted data and export to your favorite accounting tools.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA -->
+        <section class="py-20 px-4">
+            <div class="max-w-3xl mx-auto text-center">
+                <div class="card-soft py-12 px-8 relative overflow-hidden">
+                    <!-- Decorative blobs in CTA -->
+                    <div class="blob blob-1" style="top: -50px; right: -100px; width: 250px; height: 250px;"></div>
+                    
+                    <h2 class="text-3xl font-bold text-slate-900 mb-4 relative">Ready to get started?</h2>
+                    <p class="text-slate-600 mb-8 relative">Join thousands of businesses using ResitLog to streamline their expense management.</p>
+                    <button class="btn btn-primary text-lg px-8 py-4 relative" href="/login">Create Free Account</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-8 px-4 border-t border-slate-100">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                </div>
+                <span class="font-semibold text-slate-900" data-app-name>ResitLog</span>
+            </div>
+            <p class="text-slate-500 text-sm">© 2025 <span data-app-name>ResitLog</span>. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/ui.js?v=20260404-1600"></script>
+    <script>
+        function navigateTo(e, url) {
+            e.preventDefault();
+            console.log('Navigating to:', url);
+            window.location.href = url;
+        }
+        
+        try {
+            if (typeof API !== 'undefined' && API.auth && API.auth.isLoggedIn()) {
+                // Check role and redirect accordingly
+                const profile = await API.auth.getProfile();
+                if (profile.user.role === 'admin') {
+                    window.location.href = '/admin';
+                } else {
+                    window.location.href = '/dashboard';
+                }
+            }
+            console.log('Index page initialized');
+        } catch (err) {
+            console.error('Error:', err.message);
+        }
+    </script>
+</body>
+</html>

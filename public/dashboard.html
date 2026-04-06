@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - ResitLog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border-radius: 8px; font-weight: 500; cursor: pointer; transition: all 0.2s; border: none; }
+        .btn-primary { background: #4f46e5; color: white; }
+        .btn-primary:hover { background: #4338ca; }
+        .btn-outline { background: transparent; border: 1px solid #e2e8f0; color: #475569; }
+        .btn-outline:hover { background: #f1f5f9; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+            <span class="text-xl font-bold text-slate-900">ResitLog</span>
+            <div class="flex items-center gap-2">
+                <button onclick="openUploadModal()" class="btn btn-primary">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Add Receipt
+                </button>
+                <button onclick="doLogout()" class="p-2 text-slate-600 hover:text-slate-900">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Upload Modal -->
+    <div id="upload-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+            <div class="p-4 border-b flex justify-between items-center">
+                <h2 class="text-lg font-semibold">Upload Receipt</h2>
+                <button onclick="closeModal()" class="text-2xl">&times;</button>
+            </div>
+            <div class="p-4">
+                <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center cursor-pointer" onclick="document.getElementById('file-input').click()">
+                    <p class="text-slate-500">Drop image here or click to select</p>
+                    <input type="file" id="file-input" class="hidden" accept="image/*" onchange="handleFile(this.files[0])">
+                </div>
+                <div id="preview" class="hidden mt-4">
+                    <p id="file-name" class="font-medium"></p>
+                    <button onclick="uploadFile()" class="btn btn-primary w-full mt-4">Upload & Analyze</button>
+                </div>
+                <div id="processing" class="hidden mt-4 text-center">
+                    <p class="text-primary">Processing...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold text-slate-900">Dashboard</h1>
+            <button onclick="loadData()" class="btn btn-outline">Refresh</button>
+        </div>
+        
+        <!-- Category Chart -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+            <h2 class="text-lg font-semibold mb-4">Spending by Category</h2>
+            <div class="flex flex-col lg:flex-row items-center gap-6">
+                <div class="w-full max-w-xs"><canvas id="donut"></canvas></div>
+                <div class="flex-1 w-full"><table class="w-full text-sm" id="cat-table"><tbody id="cat-tbody"><tr><td colspan="4" class="py-4 text-center">Loading...</td></tbody></table></div>
+            </div>
+        </div>
+        
+        <!-- Data Table with Report Buttons -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div class="flex gap-2 flex-wrap">
+                    <button onclick="showReport('receipts')" class="btn btn-primary text-sm" id="btn-receipts">Receipts</button>
+                    <button onclick="showReport('categories')" class="btn btn-outline text-sm" id="btn-categories">Categories</button>
+                    <button onclick="showReport('weekly')" class="btn btn-outline text-sm" id="btn-weekly">Weekly</button>
+                    <button onclick="showReport('monthly')" class="btn btn-outline text-sm" id="btn-monthly">Monthly</button>
+                    <button onclick="showReport('yearly')" class="btn btn-outline text-sm" id="btn-yearly">Yearly</button>
+                    <button onclick="showReport('merchants')" class="btn btn-outline text-sm" id="btn-merchants">Merchants</button>
+                </div>
+                <input type="text" id="search" placeholder="Search..." class="border rounded px-3 py-2 text-sm" onkeyup="filterData()">
+            </div>
+            
+            <!-- Table Container -->
+            <div id="table-container">
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50" id="table-head"></thead>
+                    <tbody id="data-tbody"><tr><td colspan="10" class="py-4 text-center">Loading...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let allReceipts = [];
+        let allCategories = [];
+        let chart = null;
+        let currentReport = 'receipts';
+        
+        function doLogout() { localStorage.removeItem('auth_token'); window.location.href = '/login'; }
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const token = localStorage.getItem('auth_token');
+            if (!token) { window.location.href = '/login'; return; }
+            loadData();
+        });
+        
+        async function loadData() {
+            const token = localStorage.getItem('auth_token');
+            try {
+                const [rRes, cRes] = await Promise.all([
+                    fetch('/api/receipts?limit=100', { headers: { 'Authorization': 'Bearer ' + token } }),
+                    fetch('/api/receipts/stats/categories', { headers: { 'Authorization': 'Bearer ' + token } })
+                ]);
+                
+                const rData = await rRes.json();
+                const cData = await cRes.json();
+                
+                allReceipts = rData.receipts || [];
+                allCategories = cData.categories || [];
+                
+                // Sort receipts by date descending
+                allReceipts.sort((a, b) => new Date(b.transaction_date) - new Date(a.transaction_date));
+                
+                renderCategories();
+                showReport('receipts');
+            } catch(e) { console.error(e); alert('Error loading data'); }
+        }
+        
+        function renderCategories() {
+            const tbody = document.getElementById('cat-tbody');
+            const canvas = document.getElementById('donut');
+            
+            if (!allCategories.length) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center">No data</td></tr>';
+                return;
+            }
+            
+            const total = allCategories.reduce((s,c) => s + Number(c.total||0), 0);
+            const colors = ['#4f46e5','#10b981','#f59e0b','#ef4444','#8b5cf6'];
+            
+            tbody.innerHTML = allCategories.map((c,i) => {
+                const pct = total ? ((c.total/total)*100).toFixed(1) : 0;
+                return `<tr class="border-b">
+                    <td class="py-2"><span class="inline-block w-3 h-3 rounded-full mr-2" style="background:${colors[i%colors.length]}"></span>${c.category}</td>
+                    <td class="py-2 text-right">MYR ${Number(c.total||0).toFixed(2)}</td>
+                    <td class="py-2 text-right">${c.count}</td>
+                    <td class="py-2 text-right text-gray-500">${pct}%</td>
+                </tr>`;
+            }).join('');
+            
+            if (chart) chart.destroy();
+            chart = new Chart(canvas, {
+                type: 'doughnut',
+                data: { labels: allCategories.map(c=>c.category), datasets: [{ data: allCategories.map(c=>c.total), backgroundColor: colors, borderWidth: 0 }] },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+            });
+        }
+        
+        function showReport(type) {
+            currentReport = type;
+            
+            // Update button styles
+            ['receipts', 'categories', 'weekly', 'monthly', 'yearly', 'merchants'].forEach(t => {
+                const btn = document.getElementById('btn-' + t);
+                if (btn) {
+                    if (t === type) {
+                        btn.classList.remove('btn-outline');
+                        btn.classList.add('btn-primary');
+                    } else {
+                        btn.classList.remove('btn-primary');
+                        btn.classList.add('btn-outline');
+                    }
+                }
+            });
+            
+            const thead = document.getElementById('table-head');
+            const tbody = document.getElementById('data-tbody');
+            
+            if (type === 'receipts') {
+                thead.innerHTML = '<tr><th class="py-3 px-4 text-left">Merchant</th><th class="py-3 px-4 text-left">Category</th><th class="py-3 px-4 text-left">Date</th><th class="py-3 px-4 text-right">Amount</th><th class="py-3 px-4 text-center">Status</th></tr>';
+                renderReceipts(allReceipts);
+            } else if (type === 'categories') {
+                const total = allCategories.reduce((s,c) => s + Number(c.total||0), 0);
+                thead.innerHTML = '<tr><th class="py-3 px-4 text-left">Category</th><th class="py-3 px-4 text-right">Total</th><th class="py-3 px-4 text-right">Count</th><th class="py-3 px-4 text-right">%</th></tr>';
+                tbody.innerHTML = allCategories.map(c => {
+                    const pct = total ? ((c.total/total)*100).toFixed(1) : 0;
+                    return `<tr class="border-b hover:bg-slate-50">
+                        <td class="py-3 px-4">${c.category}</td>
+                        <td class="py-3 px-4 text-right">MYR ${Number(c.total||0).toFixed(2)}</td>
+                        <td class="py-3 px-4 text-right">${c.count}</td>
+                        <td class="py-3 px-4 text-right text-gray-500">${pct}%</td>
+                    </tr>`;
+                }).join('');
+            } else {
+                // Load other reports from API
+                loadOtherReport(type);
+            }
+        }
+        
+        function renderReceipts(data) {
+            const tbody = document.getElementById('data-tbody');
+            const statusColors = { pending: 'bg-yellow-100 text-yellow-800', reviewing: 'bg-blue-100 text-blue-800', verified: 'bg-green-100 text-green-800', rejected: 'bg-red-100 text-red-800' };
+            const statusLabels = { pending: 'Processing', reviewing: 'Review', verified: 'Verified', rejected: 'Failed' };
+            
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center">No receipts</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = data.map(r => `<tr class="border-b hover:bg-slate-50">
+                <td class="py-3 px-4">${r.merchant_name || '-'}</td>
+                <td class="py-3 px-4">${r.merchant_category || '-'}</td>
+                <td class="py-3 px-4">${r.transaction_date || '-'}</td>
+                <td class="py-3 px-4 text-right font-medium">${r.currency||'MYR'} ${Number(r.total_amount||0).toFixed(2)}</td>
+                <td class="py-3 px-4 text-center"><span class="px-2 py-1 rounded-full text-xs ${statusColors[r.status]||statusColors.pending}">${statusLabels[r.status]||r.status}</span></td>
+            </tr>`).join('');
+        }
+        
+        async function loadOtherReport(type) {
+            const token = localStorage.getItem('auth_token');
+            const tbody = document.getElementById('data-tbody');
+            tbody.innerHTML = '<tr><td colspan="10" class="py-4 text-center">Loading...</td></tr>';
+            
+            try {
+                const res = await fetch('/api/receipts/stats/' + type, { headers: { 'Authorization': 'Bearer ' + token } });
+                const data = await res.json();
+                
+                const thead = document.getElementById('table-head');
+                
+                if (type === 'weekly') {
+                    const list = data.weekly || [];
+                    thead.innerHTML = '<tr><th class="py-3 px-4 text-left">Week</th><th class="py-3 px-4 text-right">Total</th><th class="py-3 px-4 text-right">Count</th></tr>';
+                    tbody.innerHTML = list.length ? list.map(c => `<tr class="border-b hover:bg-slate-50"><td class="py-3 px-4">${c.week}</td><td class="py-3 px-4 text-right">MYR ${Number(c.total||0).toFixed(2)}</td><td class="py-3 px-4 text-right">${c.count}</td></tr>`).join('') : '<tr><td colspan="3" class="py-4 text-center">No data</td></tr>';
+                } else if (type === 'monthly') {
+                    const list = data.trend || data.monthly || [];
+                    thead.innerHTML = '<tr><th class="py-3 px-4 text-left">Month</th><th class="py-3 px-4 text-right">Total</th><th class="py-3 px-4 text-right">Count</th></tr>';
+                    tbody.innerHTML = list.length ? list.map(c => `<tr class="border-b hover:bg-slate-50"><td class="py-3 px-4">${c.month}</td><td class="py-3 px-4 text-right">MYR ${Number(c.total||0).toFixed(2)}</td><td class="py-3 px-4 text-right">${c.count}</td></tr>`).join('') : '<tr><td colspan="3" class="py-4 text-center">No data</td></tr>';
+                } else if (type === 'yearly') {
+                    const list = data.yearly || [];
+                    thead.innerHTML = '<tr><th class="py-3 px-4 text-left">Year</th><th class="py-3 px-4 text-right">Total</th><th class="py-3 px-4 text-right">Count</th></tr>';
+                    tbody.innerHTML = list.length ? list.map(c => `<tr class="border-b hover:bg-slate-50"><td class="py-3 px-4">${c.year}</td><td class="py-3 px-4 text-right">MYR ${Number(c.total||0).toFixed(2)}</td><td class="py-3 px-4 text-right">${c.count}</td></tr>`).join('') : '<tr><td colspan="3" class="py-4 text-center">No data</td></tr>';
+                } else if (type === 'merchants') {
+                    const list = data.merchants || [];
+                    thead.innerHTML = '<tr><th class="py-3 px-4 text-left">Merchant</th><th class="py-3 px-4 text-right">Total</th><th class="py-3 px-4 text-right">Count</th></tr>';
+                    tbody.innerHTML = list.length ? list.map(c => `<tr class="border-b hover:bg-slate-50"><td class="py-3 px-4">${c.merchant || c.merchant_name || '-'}</td><td class="py-3 px-4 text-right">MYR ${Number(c.total||0).toFixed(2)}</td><td class="py-3 px-4 text-right">${c.count}</td></tr>`).join('') : '<tr><td colspan="3" class="py-4 text-center">No data</td></tr>';
+                }
+            } catch(e) {
+                tbody.innerHTML = '<tr><td colspan="10" class="py-4 text-center text-red-500">Error: ' + e.message + '</td></tr>';
+            }
+        }
+        
+        function filterData() {
+            const q = document.getElementById('search').value.toLowerCase();
+            
+            if (currentReport === 'receipts') {
+                const filtered = allReceipts.filter(r => (r.merchant_name||'').toLowerCase().includes(q) || (r.merchant_category||'').toLowerCase().includes(q));
+                renderReceipts(filtered);
+            }
+            // Add filtering for other reports if needed
+        }
+        
+        function openUploadModal() { document.getElementById('upload-modal').classList.remove('hidden'); }
+        function closeModal() { document.getElementById('upload-modal').classList.add('hidden'); document.getElementById('preview').classList.add('hidden'); document.getElementById('file-input').value = ''; }
+        
+        function handleFile(file) {
+            if (!file) return;
+            document.getElementById('file-name').textContent = file.name;
+            document.getElementById('preview').classList.remove('hidden');
+            window.selectedFile = file;
+        }
+        
+        async function uploadFile() {
+            const file = window.selectedFile;
+            if (!file) return;
+            
+            document.getElementById('preview').classList.add('hidden');
+            document.getElementById('processing').classList.remove('hidden');
+            
+            const token = localStorage.getItem('auth_token');
+            const formData = new FormData();
+            formData.append('receipt', file);
+            
+            try {
+                const res = await fetch('/api/receipts/upload', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + token },
+                    body: formData
+                });
+                const data = await res.json();
+                
+                closeModal();
+                document.getElementById('processing').classList.add('hidden');
+                alert('Receipt uploaded! Processing...');
+                loadData();
+            } catch(e) {
+                alert('Upload failed: ' + e.message);
+                document.getElementById('processing').classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

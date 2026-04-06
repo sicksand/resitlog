@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - ResitLog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4f46e5',
+                        'primary-hover': '#4338ca'
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js?v=20260405-004"></script>
+    <script src="/js/ui.js?v=20260405-004"></script>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .scan-line {
+            position: absolute; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, transparent, #3b82f6, #60a5fa, #3b82f6, transparent);
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+            animation: scan 2s ease-in-out infinite; pointer-events: none; z-index: 10;
+        }
+        .scanning .scan-line { display: block; }
+        .modal-content { max-height: 90vh; overflow-y: auto; }
+        @media (max-width: 640px) {
+            .modal-content { max-height: 100vh; border-radius: 0; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-3 sm:px-4">
+            <div class="flex justify-between h-14 sm:h-16">
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <span class="text-lg sm:text-xl font-bold text-slate-900">ResitLog</span>
+                </div>
+                <div class="flex items-center gap-1 sm:gap-2">
+                    <button id="add-btn" class="btn btn-primary flex items-center gap-1 sm:gap-2 p-2 sm:px-3" onclick="openUploadModal()">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        <span class="hidden xs:inline">Add</span>
+                    </button>
+                    <button onclick="doLogout()" class="p-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100" title="Logout">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <input type="file" id="file-input" accept="image/*" style="display: none;">
+
+    <!-- Upload Modal -->
+    <div id="upload-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto modal-content">
+            <div class="p-6 border-b border-slate-200 flex justify-between items-center sticky top-0 bg-white">
+                <h2 class="text-xl font-semibold text-slate-900">Upload Receipt</h2>
+                <button onclick="closeUploadModal()" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+            </div>
+            <div class="p-6">
+                <div id="modal-drop-zone" class="upload-zone">
+                    <div class="upload-zone-icon">📷</div>
+                    <p class="text-lg font-medium text-slate-900 mb-2">Drop receipt image here</p>
+                    <p class="text-slate-500 mb-4">or tap to select</p>
+                    <p class="text-sm text-slate-400">Supports JPG, PNG, WebP • Max 10MB</p>
+                    <input type="file" id="modal-file-input" class="hidden" accept="image/*" onchange="if (this.files.length) handleFileSelect(this.files[0])">
+                </div>
+                
+                <div id="modal-preview" class="hidden mt-6">
+                    <div class="flex gap-4">
+                        <div class="relative w-32 h-32 flex-shrink-0">
+                            <img id="modal-preview-img" class="w-full h-full object-cover rounded-lg border border-slate-200" src="">
+                            <div class="scan-line" style="display: none;"></div>
+                        </div>
+                        <div class="flex-1">
+                            <h4 id="modal-preview-name" class="font-medium text-slate-900 truncate"></h4>
+                            <p id="modal-preview-size" class="text-sm text-slate-500"></p>
+                            <button onclick="clearModalFile()" class="text-sm text-red-600 mt-2">Remove</button>
+                            <!-- Processing message shown during OCR -->
+                            <p id="modal-processing-msg" class="hidden text-sm text-primary font-medium mt-2">
+                                ⏳ Processing receipt with AI...
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="modal-upload-section" class="hidden mt-6">
+                    <button id="modal-upload-btn" class="btn btn-primary w-full py-3" onclick="startUpload()">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span>Analyze Receipt</span>
+                    </button>
+                </div>
+                
+                <!-- Progress modal removed -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Modal -->
+    <div id="results-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto modal-content">
+            <div class="p-6 border-b border-slate-200 flex justify-between items-center sticky top-0 bg-white">
+                <h2 class="text-xl font-semibold text-slate-900" id="results-modal-title">Extracted Data</h2>
+                <div class="flex items-center gap-2">
+                    <button id="reanalyze-btn" class="hidden btn btn-secondary text-sm px-3 py-2" title="Re-analyze with GLMOCR" onclick="reanalyzeReceipt()">
+                        <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        Re-analyze
+                    </button>
+                    <button onclick="closeResultsModal()" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+                </div>
+            </div>
+            <div class="p-6">
+                <form id="result-form">
+                    <input type="hidden" id="result-receipt-id">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="form-group"><label class="form-label">Merchant Name</label><input type="text" name="merchant_name" class="form-input" id="res-merchant"></div>
+                        <div class="form-group"><label class="form-label">Category</label><select name="merchant_category" class="form-input" id="res-category"><option value="">Select</option><option value="Food & Dining">Food & Dining</option><option value="Transportation">Transportation</option><option value="Shopping">Shopping</option><option value="Entertainment">Entertainment</option><option value="Utilities">Utilities</option><option value="Healthcare">Healthcare</option><option value="Travel">Travel</option><option value="Office Supplies">Office Supplies</option><option value="Other">Other</option></select></div>
+                        <div class="form-group"><label class="form-label">Date</label><input type="date" name="transaction_date" class="form-input" id="res-date"></div>
+                        <div class="form-group"><label class="form-label">Currency</label><select name="currency" class="form-input" id="res-currency"><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="CAD">CAD</option><option value="AUD">AUD</option><option value="JPY">JPY</option><option value="MYR">MYR</option><option value="SGD">SGD</option></select></div>
+                        <div class="form-group"><label class="form-label">Subtotal</label><input type="number" name="subtotal" class="form-input" id="res-subtotal" step="0.01"></div>
+                        <div class="form-group"><label class="form-label">Tax</label><input type="number" name="tax_amount" class="form-input" id="res-tax" step="0.01"></div>
+                        <div class="form-group"><label class="form-label">Tip</label><input type="number" name="tip_amount" class="form-input" id="res-tip" step="0.01"></div>
+                        <div class="form-group"><label class="form-label">Total Amount</label><input type="number" name="total_amount" class="form-input" id="res-total" step="0.01" required></div>
+                    </div>
+                    <div id="res-notes" class="mt-4 p-3 bg-amber-50 border border-amber-200 rounded hidden"><p class="text-sm text-amber-800" id="res-notes-text"></p></div>
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" class="btn btn-outline flex-1" onclick="closeResultsModal()">Cancel</button>
+                        <button type="button" class="btn btn-primary flex-1" onclick="saveReceiptFromModal()">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>Save Receipt
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
+        <div class="flex justify-between items-center mb-4 sm:mb-6">
+            <h1 class="text-lg sm:text-2xl font-bold text-slate-900">Dashboard</h1>
+            <div class="flex gap-1 sm:gap-2">
+                <button onclick="loadReceipts()" class="btn btn-outline text-xs sm:text-sm p-2" title="Refresh">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Category Summary (Donut Chart) -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6">
+            <h2 class="text-lg font-semibold text-slate-900 mb-4">Spending by Category</h2>
+            <div id="category-chart" class="flex flex-col lg:flex-row items-center gap-6">
+                <div class="w-full max-w-xs">
+                    <canvas id="dashboard-donut"></canvas>
+                </div>
+                <div class="flex-1 w-full overflow-x-auto">
+                    <table class="w-full text-sm" id="category-table">
+                        <thead><tr class="border-b"><th class="py-2 text-left">Category</th><th class="py-2 text-right">Total</th><th class="py-2 text-right">Count</th><th class="py-2 text-right">%</th></tr></thead>
+                        <tbody id="category-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Receipts List (Datatable) -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <h2 class="text-lg font-semibold text-slate-900">All Receipts</h2>
+                <div class="flex gap-2 w-full sm:w-auto">
+                    <input type="text" id="search-receipts" placeholder="Search..." class="form-input text-sm py-2 px-3 w-full sm:w-48" onkeyup="filterReceipts()">
+                    <select id="filter-category" class="form-input text-sm py-2 px-3" onchange="filterReceipts()">
+                        <option value="">All Categories</option>
+                        <option value="Food & Dining">Food & Dining</option>
+                        <option value="Transportation">Transportation</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Utilities">Utilities</option>
+                        <option value="Healthcare">Healthcare</option>
+                        <option value="Travel">Travel</option>
+                        <option value="Office Supplies">Office Supplies</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm" id="receipts-table">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="py-3 px-4 text-left font-medium text-slate-600 cursor-pointer" onclick="sortReceipts('merchant_name')">Merchant <span class="sort-icon">↕</span></th>
+                            <th class="py-3 px-4 text-left font-medium text-slate-600 cursor-pointer" onclick="sortReceipts('category')">Category <span class="sort-icon">↕</span></th>
+                            <th class="py-3 px-4 text-left font-medium text-slate-600 cursor-pointer" onclick="sortReceipts('date')">Date <span class="sort-icon">↕</span></th>
+                            <th class="py-3 px-4 text-right font-medium text-slate-600 cursor-pointer" onclick="sortReceipts('amount')">Amount <span class="sort-icon">↕</span></th>
+                            <th class="py-3 px-4 text-center font-medium text-slate-600">Status</th>
+                            <th class="py-3 px-4 text-center font-medium text-slate-600">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="receipts-tbody"></tbody>
+                </table>
+            </div>
+            <div id="receipts-pagination" class="p-4 border-t border-slate-200 flex justify-between items-center">
+                <div class="text-sm text-slate-500" id="receipts-info"></div>
+                <div class="flex gap-1" id="receipts-page-btns"></div>
+            </div>
+            <div id="receipts-empty" class="hidden p-8 text-center text-slate-500">
+                No receipts found
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Helper: format file size
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+        
+        let currentUploadReceiptId = null;
+        let isEditing = false;
+        let previousReceiptStatuses = new Map(); // Track status changes for notifications
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('[DASHBOARD] DOM loaded');
+            
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                console.log('[DASHBOARD] No token, redirecting to login...');
+                window.location.href = '/login';
+                return;
+            }
+            
+            console.log('[DASHBOARD] Token found, loading data...');
+            loadReceipts();
+        });
+
+        function setupEventListeners() {
+            console.log('[SETUP] Setting up event listeners');
+            const addBtn = document.getElementById('add-btn');
+            const mainAddBtn = document.getElementById('main-add-btn');
+            console.log('[SETUP] add-btn:', addBtn, 'main-add-btn:', mainAddBtn);
+            
+            if (addBtn) {
+                addBtn.addEventListener('click', openUploadModal);
+                console.log('[SETUP] Bound openUploadModal to add-btn');
+            } else {
+                console.warn('[SETUP] add-btn not found!');
+            }
+            
+            if (mainAddBtn) {
+                mainAddBtn.addEventListener('click', openUploadModal);
+                console.log('[SETUP] Bound openUploadModal to main-add-btn');
+            } else {
+                console.warn('[SETUP] main-add-btn not found!');
+            }
+            
+            const modalDrop = document.getElementById('modal-drop-zone');
+            const modalFileInput = document.getElementById('modal-file-input');
+            
+            if (modalDrop) {
+                modalDrop.addEventListener('click', () => modalFileInput.click());
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evt => {
+                    modalDrop.addEventListener(evt, preventDefaults, false);
+                });
+                ['dragenter', 'dragover'].forEach(evt => {
+                    modalDrop.addEventListener(evt, () => modalDrop.classList.add('drag-over'), false);
+                });
+                ['dragleave', 'drop'].forEach(evt => {
+                    modalDrop.addEventListener(evt, () => modalDrop.classList.remove('drag-over'), false);
+                });
+                modalDrop.addEventListener('drop', handleDrop, false);
+            }
+            
+            if (modalFileInput) {
+                modalFileInput.addEventListener('change', (e) => {
+                    if (e.target.files.length) handleFileSelect(e.target.files[0]);
+                });
+            }
+        }
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleDrop(e) {
+            const file = e.dataTransfer.files[0];
+            if (file) handleFileSelect(file);
+        }
+
+        function openUploadModal() {
+            console.log('[MODAL] openUploadModal called');
+            const uploadModal = document.getElementById('upload-modal');
+            if (uploadModal) uploadModal.classList.remove('hidden');
+            resetModal();
+        }
+
+        function closeUploadModal() {
+            const uploadModal = document.getElementById('upload-modal');
+            if (uploadModal) uploadModal.classList.add('hidden');
+            resetModal();
+        }
+
+        function resetModal() {
+            const el = (id) => document.getElementById(id);
+            const modalPreview = el('modal-preview');
+            const modalUploadSection = el('modal-upload-section');
+            const modalProgress = el('modal-progress');
+            const modalDropZone = el('modal-drop-zone');
+            const modalFileInput = el('modal-file-input');
+            
+            if (modalPreview) modalPreview.classList.add('hidden');
+            if (modalUploadSection) modalUploadSection.classList.add('hidden');
+            if (modalProgress) modalProgress.classList.add('hidden');
+            if (modalDropZone) modalDropZone.classList.remove('hidden');
+            if (modalFileInput) modalFileInput.value = '';
+            window.modalSelectedFile = null;
+        }
+
+        function handleFileSelect(file) {
+            console.log('[FILE] handleFileSelect:', file.name, file.type, file.size);
+            const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+            if (!validTypes.includes(file.type)) {
+                UI.Toast.error('Please select a valid image (JPG, PNG, WebP, GIF)');
+                return;
+            }
+            
+            if (file.size > 10 * 1024 * 1024) {
+                UI.Toast.error('File must be less than 10MB');
+                return;
+            }
+            
+            window.modalSelectedFile = file;
+            console.log('[FILE] modalSelectedFile set');
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const previewImg = document.getElementById('modal-preview-img');
+                const previewName = document.getElementById('modal-preview-name');
+                const previewSize = document.getElementById('modal-preview-size');
+                const modalPreview = document.getElementById('modal-preview');
+                const modalUploadSection = document.getElementById('modal-upload-section');
+                const modalDropZone = document.getElementById('modal-drop-zone');
+                
+                if (previewImg) previewImg.src = e.target.result;
+                if (previewName) previewName.textContent = file.name;
+                if (previewSize) previewSize.textContent = formatFileSize(file.size);
+                if (modalPreview) modalPreview.classList.remove('hidden');
+                if (modalUploadSection) modalUploadSection.classList.remove('hidden');
+                if (modalDropZone) modalDropZone.classList.add('hidden');
+                console.log('[FILE] Preview shown');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearModalFile() {
+            window.modalSelectedFile = null;
+            resetModal();
+        }
+
+        async function startUpload() {
+            console.log('[UPLOAD] startUpload called');
+            const file = window.modalSelectedFile;
+            if (!file) {
+                alert('ERROR: No file selected!');
+                closeUploadModal();
+                return;
+            }
+            
+            console.log('[UPLOAD] Uploading:', file.name);
+            const modalUploadSection = document.getElementById('modal-upload-section');
+            const modalPreview = document.getElementById('modal-preview');
+            const modalProcessingMsg = document.getElementById('modal-processing-msg');
+            if (modalUploadSection) modalUploadSection.classList.add('hidden');
+            if (modalPreview) modalPreview.classList.add('scanning');
+            if (modalProcessingMsg) modalProcessingMsg.classList.remove('hidden');
+            const scanLine = document.querySelector('.scan-line');
+            if (scanLine) scanLine.style.display = 'block';
+            
+            try {
+                const response = await API.receipts.upload(file);
+                console.log('[UPLOAD] Success:', response);
+                const receiptId = response.receipt.id;
+                await pollForCompletion(receiptId);
+                
+            } catch (error) {
+                console.error('[UPLOAD] Failed:', error);
+                let errorMsg = error.message || 'Upload failed';
+                // If timeout or OCR fail, show clear message
+                if (errorMsg.includes('timeout') || errorMsg.includes('Timeout')) {
+                    errorMsg = 'OCR is taking too long. Please try a smaller image or check your connection.';
+                }
+                UI.Toast.error(errorMsg);
+                closeUploadModal();
+            } finally {
+                const modalPreview = document.getElementById('modal-preview');
+                const modalProcessingMsg = document.getElementById('modal-processing-msg');
+                if (modalPreview) modalPreview.classList.remove('scanning');
+                if (modalProcessingMsg) modalProcessingMsg.classList.add('hidden');
+                if (scanLine) scanLine.style.display = 'none';
+            }
+        }
+
+        async function pollForCompletion(receiptId) {
+            console.log('[POLL] Starting poll for receipt:', receiptId);
+            const maxWait = 60000;
+            const interval = 2000;
+            const start = Date.now();
+            
+            while (Date.now() - start < maxWait) {
+                try {
+                    const result = await API.receipts.get(receiptId);
+                    const receipt = result.receipt;
+                    const status = receipt.status;
+                    
+                    // Check for completion
+                    if (status !== 'pending' && status !== 'queued' && status !== 'processing') {
+                        console.log('[POLL] Complete! Status:', status);
+                        setTimeout(() => showResultsModal(receipt, false), 500);
+                        return;
+                    }
+                    
+                } catch (err) {
+                    console.warn('[POLL] Error:', err);
+                }
+                
+                await new Promise(r => setTimeout(r, interval));
+            }
+            
+            console.warn('[POLL] Timeout');
+            UI.Toast.info('OCR is taking longer than expected. We will notify you when it is complete.');
+            closeUploadModal();
+            loadReceipts(true);
+            
+            // Continue background polling to notify when done
+            backgroundPollForCompletion(receiptId);
+        }
+        
+        // Background polling - checks every 10s and shows notification when complete
+        async function backgroundPollForCompletion(receiptId) {
+            console.log('[BACKGROUND] Starting background poll for receipt:', receiptId);
+            const maxWait = 300000; // Poll up to 5 minutes in background
+            const interval = 10000;
+            const start = Date.now();
+            
+            while (Date.now() - start < maxWait) {
+                await new Promise(r => setTimeout(r, interval));
+                
+                try {
+                    const result = await API.receipts.get(receiptId);
+                    const receipt = result.receipt;
+                    console.log('[BACKGROUND] Status:', receipt.status);
+                    
+                    if (receipt.status !== 'pending' && receipt.status !== 'queued' && receipt.status !== 'processing') {
+                        // Processing complete - show notification with merchant name
+                        const merchant = receipt.merchant_name || 'Receipt';
+                        if (receipt.status === 'rejected') {
+                            UI.Toast.error(`❌ Receipt from ${merchant} failed: ${receipt.extraction_notes || 'OCR error'}`);
+                        } else if (receipt.status === 'verified') {
+                            UI.Toast.success(`✅ Receipt from ${merchant} has been verified!`);
+                        } else {
+                            UI.Toast.success(`⏳ Receipt from ${merchant} is ready for review!`);
+                        }
+                        loadReceipts(); // Refresh dashboard (show all changes, not just this receipt)
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('[BACKGROUND] Error:', err);
+                }
+            }
+            
+            console.warn('[BACKGROUND] Stopped after 5 minutes');
+        }
+
+        function showResultsModal(receipt, isEditing = false) {
+            closeUploadModal();
+            isEditing = isEditing;
+            currentUploadReceiptId = receipt.id;
+            
+            // Show/hide re-analyze button
+            const reanalyzeBtn = document.getElementById('reanalyze-btn');
+            if (reanalyzeBtn) {
+                if (isEditing) {
+                    reanalyzeBtn.classList.remove('hidden');
+                } else {
+                    reanalyzeBtn.classList.add('hidden');
+                }
+            }
+            
+            const resultsModalTitle = document.getElementById('results-modal-title');
+            const resMerchant = document.getElementById('res-merchant');
+            const resCategory = document.getElementById('res-category');
+            const resDate = document.getElementById('res-date');
+            const resCurrency = document.getElementById('res-currency');
+            const resSubtotal = document.getElementById('res-subtotal');
+            const resTax = document.getElementById('res-tax');
+            const resTip = document.getElementById('res-tip');
+            const resTotal = document.getElementById('res-total');
+            const resultsModal = document.getElementById('results-modal');
+            
+            if (resultsModalTitle) resultsModalTitle.textContent = isEditing ? 'Edit Receipt' : 'Extracted Data';
+            if (resMerchant) resMerchant.value = receipt.merchant_name || '';
+            if (resCategory) resCategory.value = receipt.merchant_category || '';
+            if (resDate) resDate.value = receipt.transaction_date || '';
+            if (resCurrency) resCurrency.value = receipt.currency || 'USD';
+            if (resSubtotal) resSubtotal.value = receipt.subtotal || '';
+            if (resTax) resTax.value = receipt.tax_amount || '';
+            if (resTip) resTip.value = receipt.tip_amount || '';
+            if (resTotal) resTotal.value = receipt.total_amount || '';
+            
+            const notesEl = document.getElementById('res-notes');
+            const notesTextEl = document.getElementById('res-notes-text');
+            if (notesEl) {
+                if (receipt.extraction_notes && notesTextEl) {
+                    notesTextEl.textContent = receipt.extraction_notes;
+                    notesEl.classList.remove('hidden');
+                } else {
+                    notesEl.classList.add('hidden');
+                }
+            }
+            
+            if (resultsModal) resultsModal.classList.remove('hidden');
+        }
+
+        function closeResultsModal() {
+            const resultsModal = document.getElementById('results-modal');
+            if (resultsModal) resultsModal.classList.add('hidden');
+            loadReceipts();
+        }
+
+        async function saveReceiptFromModal() {
+            const formData = new FormData(document.getElementById('result-form'));
+            const data = Object.fromEntries(formData.entries());
+            // Validate required fields
+            if (!data.merchant_name || !data.transaction_date) {
+                alert("Merchant Name and Transaction Date are required. Please fill them in before saving.");
+                return;
+            }
+            
+            ['subtotal', 'tax_amount', 'tip_amount', 'total_amount'].forEach(f => {
+                if (data[f]) data[f] = parseFloat(data[f]);
+            });
+            data.status = 'verified';
+            
+            try {
+                UI.Loading.show('Saving...');
+                const response = await API.receipts.update(currentUploadReceiptId, data);
+                UI.Loading.hide();
+                UI.Toast.success('Receipt saved!');
+                closeResultsModal();
+            } catch (error) {
+                UI.Loading.hide();
+                const errMsg = error.message || 'Unknown error';
+                // Show full error for debugging
+                alert('Save failed: ' + errMsg + (error.raw ? '\n\nServer says:\n' + error.raw : ''));
+                UI.Toast.error('Edit failed: ' + errMsg);
+            }
+        }
+
+        async function reanalyzeReceipt() {
+            if (!currentUploadReceiptId) return;
+            try {
+                UI.Loading.show('Re-analyzing receipt with GLMOCR...');
+                const result = await API.receipts.extract(currentUploadReceiptId);
+                UI.Loading.hide();
+                UI.Toast.success('Re-analysis complete! Updating fields...');
+                
+                // Reload receipt data into modal
+                const receiptData = await API.receipts.get(currentUploadReceiptId);
+                const r = receiptData.receipt;
+                const resMerchant = document.getElementById('res-merchant');
+                const resCategory = document.getElementById('res-category');
+                const resDate = document.getElementById('res-date');
+                const resCurrency = document.getElementById('res-currency');
+                const resSubtotal = document.getElementById('res-subtotal');
+                const resTax = document.getElementById('res-tax');
+                const resTip = document.getElementById('res-tip');
+                const resTotal = document.getElementById('res-total');
+                
+                if (resMerchant) resMerchant.value = r.merchant_name || '';
+                if (resCategory) resCategory.value = r.merchant_category || '';
+                if (resDate) resDate.value = r.transaction_date || '';
+                if (resCurrency) resCurrency.value = r.currency || 'USD';
+                if (resSubtotal) resSubtotal.value = r.subtotal || '';
+                if (resTax) resTax.value = r.tax_amount || '';
+                if (resTip) resTip.value = r.tip_amount || '';
+                if (resTotal) resTotal.value = r.total_amount || '';
+                
+                const notesEl = document.getElementById('res-notes');
+                const notesTextEl = document.getElementById('res-notes-text');
+                if (notesEl) {
+                    if (r.extraction_notes && notesTextEl) {
+                        notesTextEl.textContent = r.extraction_notes;
+                        notesEl.classList.remove('hidden');
+                    } else {
+                        notesEl.classList.add('hidden');
+                    }
+                }
+            } catch (error) {
+                UI.Loading.hide();
+                UI.Toast.error('Re-analyze failed: ' + error.message);
+            }
+        }
+
+        let allReceipts = [];
+        let filteredReceipts = [];
+        let currentPage = 1;
+        let receiptsPerPage = 10;
+        let sortColumn = 'date';
+        let sortDirection = 'desc';
+        let donutChart = null;
+
+        async function loadReceipts(isInitialLoad = false) {
+            console.log('[RECEIPTS] loadReceipts called');
+            try {
+                const token = localStorage.getItem('auth_token');
+                console.log('[RECEIPTS] Token:', token ? 'exists' : 'missing');
+                if (!token) {
+                    window.location.href = '/login';
+                    return;
+                }
+                
+                console.log('[RECEIPTS] Fetching data...');
+                const [receiptsRes, categoriesRes] = await Promise.all([
+                    fetch('/api/receipts?limit=100', { headers: { 'Authorization': 'Bearer ' + token } }),
+                    fetch('/api/receipts/stats/categories', { headers: { 'Authorization': 'Bearer ' + token } })
+                ]);
+                
+                console.log('[RECEIPTS] Status:', receiptsRes.status, categoriesRes.status);
+                const receiptsData = await receiptsRes.json();
+                const categoriesData = await categoriesRes.json();
+                
+                console.log('[RECEIPTS] Receipts:', receiptsData.receipts?.length || 0);
+                console.log('[RECEIPTS] Categories:', categoriesData.categories?.length || 0);
+                
+                allReceipts = receiptsData.receipts || [];
+                renderCategoryChart(categoriesData.categories || []);
+                filterReceipts();
+                
+            } catch (err) {
+                console.error('[RECEIPTS] Error:', err);
+            }
+        }
+
+        function renderCategoryChart(categories) {
+            const tbody = document.getElementById('category-tbody');
+            const canvas = document.getElementById('dashboard-donut');
+            if (!tbody || !canvas) return;
+            
+            if (categories.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-slate-500 text-center">No data</td></tr>';
+                return;
+            }
+            
+            const total = categories.reduce((sum, c) => sum + Number(c.total || 0), 0);
+            const colors = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16', '#f97316'];
+            
+            tbody.innerHTML = categories.map((c, i) => {
+                const pct = total > 0 ? ((c.total / total) * 100).toFixed(1) : 0;
+                return `<tr class="border-b">
+                    <td class="py-2 flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full" style="background:${colors[i % colors.length]}"></span>
+                        ${c.category || 'Uncategorized'}
+                    </td>
+                    <td class="py-2 text-right">MYR ${Number(c.total || 0).toFixed(2)}</td>
+                    <td class="py-2 text-right">${c.count}</td>
+                    <td class="py-2 text-right text-slate-500">${pct}%</td>
+                </tr>`;
+            }).join('');
+            
+            if (donutChart) donutChart.destroy();
+            donutChart = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: categories.map(c => c.category || 'Uncategorized'),
+                    datasets: [{
+                        data: categories.map(c => Number(c.total || 0)),
+                        backgroundColor: colors,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true } } },
+                    cutout: '60%'
+                }
+            });
+        }
+
+        function filterReceipts() {
+            const search = document.getElementById('search-receipts')?.value.toLowerCase() || '';
+            const category = document.getElementById('filter-category')?.value || '';
+            
+            filteredReceipts = allReceipts.filter(r => {
+                const matchSearch = !search || 
+                    (r.merchant_name || '').toLowerCase().includes(search) ||
+                    (r.merchant_category || '').toLowerCase().includes(search);
+                const matchCategory = !category || r.merchant_category === category;
+                return matchSearch && matchCategory;
+            });
+            
+            sortReceiptsData();
+            currentPage = 1;
+            renderReceiptsTable();
+        }
+
+        function sortReceipts(col) {
+            if (sortColumn === col) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = col;
+                sortDirection = 'asc';
+            }
+            sortReceiptsData();
+            renderReceiptsTable();
+        }
+
+        function sortReceiptsData() {
+            filteredReceipts.sort((a, b) => {
+                let va, vb;
+                if (sortColumn === 'merchant_name') { va = a.merchant_name || ''; vb = b.merchant_name || ''; }
+                else if (sortColumn === 'category') { va = a.merchant_category || ''; vb = b.merchant_category || ''; }
+                else if (sortColumn === 'date') { va = a.transaction_date || ''; vb = b.transaction_date || ''; }
+                else if (sortColumn === 'amount') { va = Number(a.total_amount || 0); vb = Number(b.total_amount || 0); }
+                
+                if (typeof va === 'string') {
+                    return sortDirection === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+                }
+                return sortDirection === 'asc' ? va - vb : vb - va;
+            });
+        }
+
+        function renderReceiptsTable() {
+            console.log('[TABLE] Rendering, filteredReceipts:', filteredReceipts.length);
+            const tbody = document.getElementById('receipts-tbody');
+            const empty = document.getElementById('receipts-empty');
+            const pagination = document.getElementById('receipts-pagination');
+            const info = document.getElementById('receipts-info');
+            const pageBtns = document.getElementById('receipts-page-btns');
+            
+            if (!tbody) return;
+            
+            if (filteredReceipts.length === 0) {
+                tbody.innerHTML = '';
+                empty?.classList.remove('hidden');
+                pagination?.classList.add('hidden');
+                return;
+            }
+            
+            empty?.classList.add('hidden');
+            pagination?.classList.remove('hidden');
+            
+            const totalPages = Math.ceil(filteredReceipts.length / receiptsPerPage);
+            const start = (currentPage - 1) * receiptsPerPage;
+            const pageData = filteredReceipts.slice(start, start + receiptsPerPage);
+            
+            const statusLabels = { 'pending': 'Processing', 'reviewing': 'Review', 'verified': 'Verified', 'rejected': 'Failed' };
+            const statusColors = { 'pending': 'bg-yellow-100 text-yellow-800', 'reviewing': 'bg-blue-100 text-blue-800', 'verified': 'bg-green-100 text-green-800', 'rejected': 'bg-red-100 text-red-800' };
+            
+            tbody.innerHTML = pageData.map(r => {
+                const status = r.status || 'pending';
+                return `<tr class="border-b hover:bg-slate-50">
+                    <td class="py-3 px-4">${r.merchant_name || 'Unknown'}</td>
+                    <td class="py-3 px-4">${r.merchant_category || '-'}</td>
+                    <td class="py-3 px-4">${r.transaction_date ? new Date(r.transaction_date).toLocaleDateString('en-MY') : '-'}</td>
+                    <td class="py-3 px-4 text-right font-medium">${r.currency || 'MYR'} ${Number(r.total_amount || 0).toFixed(2)}</td>
+                    <td class="py-3 px-4 text-center"><span class="px-2 py-1 rounded-full text-xs font-medium ${statusColors[status]}">${statusLabels[status]}</span></td>
+                    <td class="py-3 px-4 text-center">
+                        <button onclick="editReceipt(${r.id})" class="text-primary hover:underline text-sm mr-2">Edit</button>
+                        <button onclick="deleteReceipt(${r.id}, this)" class="text-red-600 hover:underline text-sm">Del</button>
+                    </td>
+                </tr>`;
+            }).join('');
+            
+            if (info) info.textContent = `Showing ${start + 1}-${Math.min(start + receiptsPerPage, filteredReceipts.length)} of ${filteredReceipts.length}`;
+            
+            if (pageBtns) {
+                let btnHtml = '';
+                for (let i = 1; i <= totalPages; i++) {
+                    btnHtml += `<button onclick="goToPage(${i})" class="px-3 py-1 text-sm rounded ${i === currentPage ? 'bg-primary text-white' : 'bg-slate-100 hover:bg-slate-200'}">${i}</button>`;
+                }
+                pageBtns.innerHTML = btnHtml;
+            }
+        }
+
+        function goToPage(page) {
+            currentPage = page;
+            renderReceiptsTable();
+        }
+                }).join('');
+                
+                // Show notification count
+                const pendingCount = data.receipts.filter(r => r.status === 'pending').length;
+                if (pendingCount > 0 && !isInitialLoad) {
+                    console.log(`📊 ${pendingCount} receipts still processing`);
+                }
+            }).catch(err => {
+                console.error('Load error:', err);
+                UI.Toast.error('Failed to load receipts');
+            });
+        }
+
+        async function deleteReceipt(receiptId, btnElement) {
+            if (!confirm('Delete this receipt?')) return;
+            try {
+                UI.Loading.show('Deleting...');
+                await API.receipts.delete(receiptId);
+                UI.Loading.hide();
+                UI.Toast.success('Deleted');
+                const card = btnElement.closest('.card');
+                card.style.opacity = '0';
+                card.style.transform = 'translateX(-20px)';
+                setTimeout(loadReceipts, 300);
+            } catch (error) {
+                UI.Loading.hide();
+                UI.Toast.error('Delete failed: ' + error.message);
+            }
+        }
+
+        async function editReceipt(receiptId) {
+            try {
+                const result = await API.receipts.get(receiptId);
+                showResultsModal(result.receipt, true);
+            } catch (error) {
+                UI.Toast.error('Failed: ' + error.message);
+            }
+        }
+
+        function doLogout() {
+            API.auth.logout().then(() => window.location.href = '/login');
+        }
+        
+        // Simple loader
+        console.log('Dashboard loaded, checking auth...');
+        if (!localStorage.getItem('auth_token')) {
+            window.location.href = '/login';
+        } else {
+            console.log('Token found, loading data...');
+            loadReceipts();
+            loadCategories();
+        }
+        
+        async function loadCategories() {
+            try {
+                const res = await fetch('/api/receipts/stats/categories', {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('auth_token') }
+                });
+                const data = await res.json();
+                console.log('Categories:', data);
+                renderCategories(data.categories || []);
+            } catch(e) { console.error(e); }
+        }
+        
+        function renderCategories(categories) {
+            const tbody = document.getElementById('category-tbody');
+            const canvas = document.getElementById('dashboard-donut');
+            if (!tbody) return;
+            
+            if (!categories.length) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center">No data</td></tr>';
+                return;
+            }
+            
+            const total = categories.reduce((s, c) => s + Number(c.total||0), 0);
+            const colors = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+            
+            tbody.innerHTML = categories.map((c, i) => {
+                const pct = total ? ((c.total/total)*100).toFixed(1) : 0;
+                return `<tr class="border-b">
+                    <td class="py-2"><span class="inline-block w-3 h-3 rounded-full mr-2" style="background:${colors[i%colors.length]}"></span>${c.category}</td>
+                    <td class="py-2 text-right">MYR ${Number(c.total||0).toFixed(2)}</td>
+                    <td class="py-2 text-right">${c.count}</td>
+                    <td class="py-2 text-right text-gray-500">${pct}%</td>
+                </tr>`;
+            }).join('');
+            
+            if (canvas && typeof Chart !== 'undefined') {
+                new Chart(canvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: categories.map(c => c.category),
+                        datasets: [{ data: categories.map(c => c.total), backgroundColor: colors, borderWidth: 0 }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
